@@ -1,0 +1,33 @@
+{
+  "name": "visual-chat",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node cli.mjs",
+    "test": "node --test test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.357"
+  },
+  "bin": {
+    "visual-chat": "cli.mjs"
+  },
+  "description": "A visual chat window for Claude Code: sessions, projects, file viewer, live usage, approvals and undo.",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "cli.mjs",
+    "server.mjs",
+    "launch.mjs",
+    "public",
+    ".claude-plugin",
+    "skills"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KarthiKumar-UEdev/visual-chat.git"
+  }
+}

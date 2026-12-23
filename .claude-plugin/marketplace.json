@@ -1,0 +1,14 @@
+{
+  "name": "visual-chat-marketplace",
+  "owner": {
+    "name": "KarthiKumar-UEdev"
+  },
+  "description": "Unofficial visual chat window for Claude Code.",
+  "plugins": [
+    {
+      "name": "visual-chat",
+      "source": "./",
+      "description": "A visual chat window for Claude Code: sessions, projects, file viewer, live usage, approvals and undo."
+    }
+  ]
+}

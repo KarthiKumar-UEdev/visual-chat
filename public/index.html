@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual Chat</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#fbfaf8, #191919); --side: light-dark(#f3f2ef, #141414);
+    --card: light-dark(#fff, #252525); --soft: light-dark(#efeeea, #222); --line: light-dark(#e2e0da, #333);
+    --text: light-dark(#1d1d1c, #e8e8e6); --muted: light-dark(#6f6e69, #9a9a96); --accent: #c96442;
+    --link: light-dark(#2a6bbf, #7fb0ee); --green: light-dark(#2f7d32, #6fcf73); --red: light-dark(#b3382f, #f08a82);
+    --add: light-dark(#e3f2e6, #1b3323); --del: light-dark(#fbe7e5, #3f1f1d); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; display: flex; background: var(--bg); color: var(--text);
+    font: 14px/1.65 system-ui, "Segoe UI", sans-serif; }
+  button, select, input { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; padding: 4px 10px; }
+  button { cursor: pointer; }
+  .flat { background: transparent; border-color: transparent; }
+  .flat:hover { background: var(--soft); }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .muted { color: var(--muted); }
+  .error { color: var(--red); white-space: pre-wrap; }
+  aside, #panel { flex: none; background: var(--side); font-size: 13px; }
+  aside { width: 260px; border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 10px 8px 0; }
+  #new { text-align: left; }
+  #search { margin: 4px 0; width: 100%; }
+  #sessions { flex: 1; overflow-y: auto; }
+  #sessions h4 { margin: 14px 8px 4px; font-weight: 400; color: var(--muted); cursor: default; }
+  .session { display: flex; align-items: center; border-radius: 8px; }
+  .session:hover, .session.current { background: var(--soft); }
+  .session > .icon { margin-left: 8px; color: var(--muted); }
+  .session > button { background: none; border: 0; padding: 5px 8px; }
+  .session .name { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .session .tool-button { opacity: 0; padding: 5px 4px; }
+  .session:hover .tool-button, .tool-button:focus { opacity: .8; }
+  #account { padding: 10px 8px; border-top: 1px solid var(--line); }
+  .column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+  #title { flex: 1; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  main { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
+  .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+  .text { overflow-wrap: anywhere; }
+  .text > * { margin: 0 0 10px; }
+  .text > :last-child { margin-bottom: 0; }
+  .text h3 { font-size: 16px; }
+  .text a { color: var(--link); }
+  .live { white-space: pre-wrap; }
+  .user { align-self: flex-end; max-width: 80%; background: var(--soft); border: 1px solid var(--line);
+    border-radius: 14px; padding: 8px 14px; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+  code { font: 12.5px ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--soft);
+    border-radius: 4px; padding: 1px 4px; }
+  .block { position: relative; }
+  .block button { position: absolute; top: 6px; right: 6px; font-size: 12px; }
+  summary { cursor: pointer; list-style: none; }
+  summary::after { content: " ›"; }
+  details[open] > summary::after { content: " ⌄"; }
+  .group, .tool { color: var(--muted); font-size: 13px; }
+  .group > .tool { margin: 4px 0 0 12px; }
+  .tool > summary { overflow-wrap: anywhere; }
+  .plus { color: var(--green); margin-left: 6px; } .minus { color: var(--red); margin-left: 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .ask { border-color: var(--accent); }
+  pre { margin: 6px 0; max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+    background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--text);
+    font: 12px/1.55 ui-monospace, "Cascadia Code", Consolas, monospace; }
+  pre code { padding: 0; background: none; }
+  pre span { display: block; }
+  .add { background: var(--add); } .del { background: var(--del); }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  fieldset { border: 0; padding: 0; margin: 8px 0 0; }
+  fieldset label { display: block; }
+  footer { padding: 0 20px 10px; }
+  .composer { max-width: 760px; margin: 0 auto; position: relative; }
+  form { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 10px 8px; }
+  form:focus-within, form.drop { border-color: var(--muted); }
+  textarea { display: block; width: 100%; resize: none; border: 0; outline: 0; background: transparent; color: inherit;
+    font: inherit; padding: 2px 6px; field-sizing: content; min-height: 44px; max-height: 220px; }
+  .bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+  .bar select { background: var(--card); border-color: transparent; color: var(--muted); max-width: 190px; }
+  .spacer { margin-left: auto; }
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  .chip img { height: 32px; border-radius: 4px; }
+  .chip button { border: 0; background: none; padding: 0; }
+  #menu { position: absolute; bottom: 100%; left: 0; right: 0; max-height: 260px; overflow-y: auto; margin-bottom: 6px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+  #menu button { display: block; width: 100%; text-align: left; border: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #menu button.selected { background: var(--soft); }
+  .under { display: flex; gap: 8px; align-items: center; padding: 4px 6px 0; font-size: 12px; color: var(--muted); }
+  #folder { flex: 1; min-width: 0; background: transparent; border-color: transparent; padding: 1px 6px; }
+  .icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+  .with-icon { display: flex; align-items: center; gap: 9px; }
+  .nav { width: 100%; text-align: left; padding: 6px 8px; }
+  .nav.on { background: var(--soft); }
+  .searchbox { position: relative; }
+  .searchbox .icon { position: absolute; left: 10px; top: 13px; color: var(--muted); }
+  #search { padding-left: 32px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; display: grid;
+    place-items: center; font-weight: 600; flex: none; }
+  .avatar.small { width: 22px; height: 22px; border-radius: 6px; font-size: 11px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.ok { background: var(--green); } .dot.busy { background: var(--accent); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .dot.busy { animation: none; } }
+  #panel { width: 340px; border-left: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
+  .tabs { display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; padding: 5px 2px; font-size: 12px; color: var(--muted); }
+  .tabs button.on { background: var(--card); color: var(--text); border-color: var(--line); }
+  .pane { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .pane h4 { margin: 8px 0 0; font-weight: 500; }
+  .rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ring-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 4px 8px; text-align: center; font-size: 12px; }
+  .ring { width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 6px; display: grid; place-items: center; font-weight: 600;
+    background: radial-gradient(closest-side, var(--card) 78%, transparent 80%), conic-gradient(var(--tone) calc(var(--v) * 1%), var(--line) 0); }
+  .tile { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; text-align: left; width: 100%; min-width: 0; }
+  .tile > span:not(.avatar):not(.dot) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stack { display: flex; flex-direction: column; gap: 6px; }
+  .stack.muted { font-size: 13px; }
+  .file { border: 0; background: none; padding: 4px 6px; }
+  .file:hover { background: var(--soft); }
+  .pathbar { display: flex; gap: 6px; align-items: center; }
+  .pathbar input, .pathbar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .viewer img { max-width: 100%; border-radius: 8px; }
+  .viewer pre { max-height: none; }
+  iframe { flex: 1; width: 100%; min-height: 300px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  #term { flex: 1; max-height: none; margin: 0; }
+  #view { flex: 1; overflow-y: auto; padding: 24px; }
+  #view h2 { margin: 0 0 14px; font-size: 20px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .big { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 14px; border-radius: 14px; min-width: 0; }
+  .big:hover { border-color: var(--muted); }
+  .big > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .badge { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: var(--tone, var(--accent)); }
+  #welcome { max-width: 760px; margin: 8vh auto 0; text-align: center; }
+  #ideas { grid-template-columns: 1fr 1fr; }
+  #log:not(:empty) + #welcome { display: none; }
+  #welcome h1 { font-size: 26px; font-weight: 500; margin: 0 0 20px; }
+  .changes { display: flex; align-items: center; gap: 10px; }
+  .changes span:first-of-type { flex: 1; }
+  @media (max-width: 1100px) { #panel { display: none; } }
+  @media (max-width: 640px) { aside { display: none; } }
+</style>
+</head>
+<body>
+<aside>
+  <button id="new" class="flat nav with-icon" data-icon="plus">New session</button>
+  <button id="nav-projects" class="flat nav with-icon" data-icon="folders">Projects</button>
+  <button id="nav-library" class="flat nav with-icon" data-icon="library">Library</button>
+  <div class="searchbox"><input id="search" type="search" placeholder="Search sessions" aria-label="Search sessions"></div>
+  <nav id="sessions"></nav>
+  <div id="account" class="with-icon"><span class="muted">Connecting…</span></div>
+</aside>
+<div class="column">
+  <header>
+    <span id="dot" class="dot"></span><span id="title">New session</span>
+    <button id="toggle" class="flat" title="Show or hide the side panel" data-icon="panel"></button>
+  </header>
+  <div id="view" hidden></div>
+  <main><div class="wrap" id="log"></div>
+    <div id="welcome"><h1>What should we build?</h1><div class="grid" id="ideas"></div></div>
+  </main>
+  <footer>
+    <div class="composer">
+      <div id="menu" hidden></div>
+      <form id="form">
+        <div id="chips"></div>
+        <textarea id="box" rows="2" aria-label="Message" placeholder="Reply to Claude…  (/ for commands)"></textarea>
+        <div class="bar">
+          <button type="button" id="attach" class="flat" title="Attach files" data-icon="clip"></button>
+          <input id="file" type="file" multiple hidden>
+          <select id="mode" aria-label="Permission mode">
+            <option value="default">Ask before changes</option>
+            <option value="acceptEdits">Auto-accept edits</option>
+            <option value="plan">Plan mode</option>
+            <option value="auto">Auto mode</option>
+          </select>
+          <span class="spacer"></span>
+          <select id="model" aria-label="Model"><option value="">Default model</option></select>
+          <select id="effort" aria-label="Effort"><option value="">Default effort</option></select>
+          <button type="button" id="stop" title="Stop (Esc)" data-icon="stop" hidden></button>
+          <button class="primary" aria-label="Send" data-icon="send"></button>
+        </div>
+      </form>
+      <div class="under">
+        <span data-icon="folder"></span><input id="folder" aria-label="Project folder (press Enter to start a session there)" title="Type a folder and press Enter to start a session there">
+        <span id="status" aria-live="polite">Ready</span>
+      </div>
+    </div>
+  </footer>
+</div>
+<div id="panel">
+  <div class="tabs">
+    <button data-tab="details" data-icon="gauge" class="flat">Details</button>
+    <button data-tab="files" data-icon="folder" class="flat">Files</button>
+    <button data-tab="preview" data-icon="globe" class="flat">Preview</button>
+    <button data-tab="terminal" data-icon="terminal" class="flat">Terminal</button>
+  </div>
+  <div class="pane" id="tab-details">
+    <div class="rings" id="rings"></div>
+    <h4>Files changed</h4><div id="outputs" class="stack muted"></div>
+    <h4>Connectors</h4><div id="connectors" class="stack muted">None</div>
+  </div>
+  <div class="pane" id="tab-files" hidden></div>
+  <div class="pane" id="tab-preview" hidden>
+    <form class="pathbar" id="go" style="padding:0;border:0;background:none">
+      <input id="address" aria-label="Local address" placeholder="localhost:3000">
+      <button title="Open" data-icon="send"></button>
+    </form>
+    <p class="muted" id="preview-note" style="margin:0">Shows a site running on this computer, such as a dev server.</p>
+    <iframe id="frame" title="Preview" hidden></iframe>
+  </div>
+  <div class="pane" id="tab-terminal" hidden>
+    <pre id="term" aria-live="off"></pre>
+    <form class="pathbar" id="run" style="padding:0;border:0;background:none">
+      <input id="line" aria-label="Command" placeholder="Command" autocomplete="off">
+      <button type="button" id="kill" title="Stop the command" data-icon="stop"></button>
+      <button title="Run" data-icon="play"></button>
+    </form>
+  </div>
+</div>
+<script>
+const TOKEN = '__TOKEN__';
+const $ = (id) => document.getElementById(id);
+const log = $('log'), box = $('box');
+let live = null, group = null, cost = 0, current = null, cwd = '';
+let sessions = [], models = [], commands = [], files = [], menuItems = [], menuAt = 0;
+const tools = new Map(), asks = new Map(), changes = new Map(), outputs = new Set();
+let turn = null;
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const ICONS = {
+  plus: 'M12 5v14M5 12h14', folder: 'M3 6h6l2 3h10v10H3z', folders: 'M6 3h5l2 2h8v11H6zM3 8v12h14',
+  library: 'M4 4v16M9 4v16M14 4l6 15', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5',
+  chat: 'M4 5h16v11H9l-5 4z', panel: 'M3 4h18v16H3zM15 4v16', clip: 'M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.3 3.3 0 0 1 5 5l-8 8a1.6 1.6 0 0 1-3-2l7-7',
+  stop: 'M6 6h12v12H6z', send: 'M12 19V5M6 11l6-6 6 6', gauge: 'M4 18a9 9 0 1 1 16 0M12 14l4-5',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
+  terminal: 'M3 4h18v16H3zM7 9l3 3-3 3M13 15h4', play: 'M7 4l13 8-13 8z', file: 'M6 3h8l4 4v14H6zM14 3v4h4',
+  code: 'M8 7l-5 5 5 5M16 7l5 5-5 5', image: 'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15.5 8.5h.01', edit: 'M4 20l1-5L16 4l4 4L9 19z',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', undo: 'M8 5L4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3', plug: 'M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3',
+  back: 'M15 5l-7 7 7 7', bug: 'M8 9h8v6a4 4 0 0 1-8 0zM9 9a3 3 0 0 1 6 0M4 8l4 3M20 8l-4 3M3 14h5M21 14h-5M5 20l4-3M19 20l-4-3',
+  shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', check: 'M5 12l5 5L20 7',
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'), shape = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  shape.setAttribute('d', ICONS[name]);
+  svg.append(shape);
+  return svg;
+}
+function iconButton(name, title, cls, onclick) {
+  const node = button('', cls, onclick);
+  node.append(icon(name));
+  node.title = title;
+  node.setAttribute('aria-label', title);
+  return node;
+}
+const TONES = ['#c96442', '#4a7fc1', '#4c9a6a', '#8b6cc4', '#b8862f', '#b8567f'];
+const tone = (text) => TONES[[...String(text)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length];
+function avatar(name) {
+  const node = el('span', 'avatar small', name.replace(/^claude\.ai /, '')[0]?.toUpperCase() || '?');
+  node.style.background = tone(name);
+  return node;
+}
+function fileIcon(name) {
+  if (/\.(png|jpe?g|gif|webp|svg|ico)$/i.test(name)) return 'image';
+  if (/\.(m?[jt]sx?|cjs|py|html?|css|json|rs|go|java|c|cpp|cs|lua|sh|ps1|bat)$/i.test(name)) return 'code';
+  return 'file';
+}
+function badge(name, color) {
+  const node = el('span', 'badge');
+  node.style.setProperty('--tone', color);
+  node.append(icon(name));
+  return node;
+}
+function button(text, cls, onclick) {
+  const node = el('button', cls, text);
+  node.type = 'button';
+  node.onclick = onclick;
+  return node;
+}
+function atEnd() {
+  const main = log.parentElement;
+  return main.scrollHeight - main.scrollTop - main.clientHeight < 80;
+}
+function toEnd() { log.parentElement.scrollTop = log.parentElement.scrollHeight; }
+function add(node) {
+  const follow = atEnd();
+  log.append(node);
+  if (follow) toEnd();
+  return node;
+}
+const baseName = (p) => String(p).split(/[\\/]/).filter(Boolean).pop() || String(p);
+function status(word, busy = false) {
+  $('status').textContent = word + (cost ? ' · ~$' + cost.toFixed(2) + ' API value' : '');
+  $('stop').hidden = !busy;
+  $('dot').className = 'dot ' + (busy ? 'busy' : 'ok');
+}
+async function post(path, body = {}) {
+  const res = await fetch(path, { method: 'POST', headers: { 'x-token': TOKEN }, body: JSON.stringify(body) });
+  if (!res.ok) { add(el('div', 'error', await res.text())); toEnd(); return false; }
+  return res.status === 204 ? true : res.json();
+}
+
+// Everything from Claude is added as text, never as HTML.
+function inline(node, text) {
+  for (const part of text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/)) {
+    const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (link) {
+      const a = el('a', '', link[1]);
+      a.href = link[2]; a.title = link[2]; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      node.append(a);
+    } else if (part.startsWith('`') && part.length > 2) node.append(el('code', '', part.slice(1, -1)));
+    else if (part.startsWith('**') && part.length > 4) node.append(el('strong', '', part.slice(2, -2)));
+    else node.append(part);
+  }
+  return node;
+}
+function markdown(node, source) {
+  node.textContent = '';
+  node.classList.remove('live');
+  let code = null, list = null, para = null;
+  for (const line of source.split('\n')) {
+    if (line.trim().startsWith('```')) {
+      if (code) code = null;
+      else {
+        const block = el('div', 'block'), pre = el('pre'), body = (code = el('code'));
+        const copy = button('Copy', '', async () => {
+          await navigator.clipboard.writeText(body.textContent.replace(/\n$/, ''));
+          copy.textContent = 'Copied';
+        });
+        pre.append(body);
+        block.append(pre, copy);
+        node.append(block);
+      }
+      list = para = null;
+      continue;
+    }
+    if (code) { code.append(line + '\n'); continue; }
+    const head = line.match(/^#{1,6}\s+(.*)/);
+    const item = line.match(/^\s*([-*]|\d+\.)\s+(.*)/);
+    if (head) { node.append(inline(el('h3'), head[1])); list = para = null; }
+    else if (item) {
+      const tag = /\d/.test(item[1]) ? 'OL' : 'UL';
+      if (list?.tagName !== tag) { list = el(tag); if (tag === 'OL') list.start = parseInt(item[1], 10); node.append(list); }
+      list.append(inline(el('li'), item[2]));
+      para = null;
+    } else if (!line.trim()) { list = para = null; }
+    else {
+      if (para) para.append(' '); else { para = el('p'); node.append(para); }
+      inline(para, line);
+      list = null;
+    }
+  }
+  return node;
+}
+
+/* Tool calls, grouped like the app: "Ran 2 commands, read a file +23" */
+const KINDS = {
+  Bash: ['ran a command', 'ran # commands'], PowerShell: ['ran a command', 'ran # commands'],
+  Read: ['read a file', 'read # files'], Edit: ['edited a file', 'edited # files'],
+  Write: ['wrote a file', 'wrote # files'], Grep: ['searched', 'searched # times'], Glob: ['searched', 'searched # times'],
+};
+const TOOL_ICONS = { Bash: 'terminal', PowerShell: 'terminal', Read: 'file', Edit: 'edit', Write: 'edit', Grep: 'search', Glob: 'search' };
+const countLines = (t) => (t ? String(t).replace(/\n$/, '').split('\n').length : 0);
+function summarize() {
+  const counts = new Map();
+  for (const name of group.names) {
+    const kind = KINDS[name] || ['used ' + name, 'used ' + name + ' # times'];
+    const key = kind.join('|');
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const words = [...counts].map(([key, n]) => key.split('|')[n > 1 ? 1 : 0].replace('#', n)).join(', ');
+  group.label.textContent = words[0].toUpperCase() + words.slice(1);
+  if (group.plus) group.label.append(el('span', 'plus', '+' + group.plus));
+  if (group.minus) group.label.append(el('span', 'minus', '−' + group.minus));
+}
+function describe(name, input) {
+  const target = input.file_path || input.command || input.pattern || input.url || input.description || '';
+  const short = input.file_path ? baseName(target) : String(target).split('\n')[0].slice(0, 100);
+  return name + (short ? ' ' + short : '');
+}
+function detail(name, input) {
+  const pre = el('pre');
+  const lines = (text, cls, sign) =>
+    String(text).split('\n').forEach((line) => pre.append(el('span', cls, sign + line)));
+  if (name === 'Edit') {
+    pre.append(el('span', '', input.file_path + (input.replace_all ? ' (every match)' : '')));
+    lines(input.old_string, 'del', '- ');
+    lines(input.new_string, 'add', '+ ');
+  } else if (name === 'Write') {
+    pre.append(el('span', '', input.file_path));
+    lines(input.content, 'add', '+ ');
+  } else if (name === 'ExitPlanMode') {
+    pre.textContent = input.plan || JSON.stringify(input, null, 2);
+  } else if (name === 'Bash' || name === 'PowerShell') {
+    pre.textContent = input.command;
+  } else {
+    pre.textContent = JSON.stringify(input, null, 2);
+  }
+  return pre;
+}
+function showTool(e) {
+  live = null;
+  const follow = atEnd();
+  if (!group || log.lastElementChild !== group.node) {
+    const node = el('details', 'group'), label = el('summary');
+    node.append(label);
+    group = { node, label, names: [], plus: 0, minus: 0 };
+    add(node);
+  }
+  const card = el('details', 'tool');
+  const line = el('summary', '');
+  line.append(icon(TOOL_ICONS[e.name] || 'plug'), ' ' + describe(e.name, e.input));
+  card.append(line, detail(e.name, e.input));
+  group.node.append(card);
+  group.names.push(e.name);
+  if (e.name === 'Edit') { group.plus += countLines(e.input.new_string); group.minus += countLines(e.input.old_string); }
+  if (e.name === 'Write') group.plus += countLines(e.input.content);
+  summarize();
+  tools.set(e.id, { card, name: e.name, input: e.input });
+  if (follow) toEnd();
+}
+function showOutputs() {
+  const list = $('outputs');
+  list.textContent = outputs.size ? '' : 'Files Claude edits in this chat appear here.';
+  for (const file of outputs) {
+    const tile = button('', 'tile', () => openFile(file));
+    tile.title = file;
+    tile.append(icon(fileIcon(file)), el('span', '', baseName(file)));
+    list.append(tile);
+  }
+}
+
+/* Changed-files card with Undo, shown after each reply */
+function showChanges() {
+  if (!turn?.files.size) return;
+  const { uuid, files, plus, minus } = turn;
+  const card = el('div', 'card changes');
+  const label = el('span', '', [...files].map(baseName).join(', '));
+  label.append(el('span', 'plus', '+' + plus), el('span', 'minus', '−' + minus));
+  const undo = button(' Undo', '', async () => {
+    const plan = await post('/undo', { uuid });
+    if (!plan) return;
+    if (!plan.files.length) return alert('There are no file changes to undo.');
+    if (!confirm(`Put these files back as they were before this message? Later edits to them are undone too.\n\n${plan.files.join('\n')}`)) return;
+    const done = await post('/undo', { uuid, dry: false });
+    if (done?.skipped) alert(`${done.skipped} file(s) could not be restored.`);
+  });
+  undo.prepend(icon('undo'));
+  card.append(icon('edit'), label, undo);
+  changes.set(uuid, undo);
+  add(card);
+}
+
+/* Side panel */
+function showTab(name) {
+  for (const b of document.querySelectorAll('[data-tab]')) {
+    b.classList.toggle('on', b.dataset.tab === name);
+    b.setAttribute('aria-pressed', b.dataset.tab === name);
+    $('tab-' + b.dataset.tab).hidden = b.dataset.tab !== name;
+  }
+  if (name === 'files' && !$('tab-files').children.length) openFolder();
+}
+function showPanel() { if (getComputedStyle($('panel')).display === 'none') $('panel').style.display = 'flex'; }
+function pathbar(label, back) {
+  const bar = el('div', 'pathbar'), text = el('span', 'muted', label);
+  text.title = label;
+  if (back) bar.append(iconButton('back', 'Back', 'flat', back));
+  bar.append(text);
+  return bar;
+}
+async function openFolder(dir) {
+  const data = await post('/files', { dir });
+  if (!data) return;
+  const pane = $('tab-files'), list = el('div');
+  pane.textContent = '';
+  for (const item of data.list) {
+    const row = button('', 'tile file', () => (item.folder ? openFolder(item.path) : openFile(item.path)));
+    const mark = icon(item.folder ? 'folder' : fileIcon(item.name));
+    mark.style.color = item.folder ? '#b8862f' : 'var(--muted)';
+    row.append(mark, el('span', '', item.name));
+    list.append(row);
+  }
+  pane.append(pathbar(data.dir, data.parent && (() => openFolder(data.parent))), list);
+}
+async function openFile(file) {
+  const data = await post('/read', { file });
+  if (!data) return;
+  showPanel();
+  const pane = $('tab-files'), viewer = el('div', 'viewer');
+  pane.textContent = '';
+  const bar = pathbar(data.path, () => openFolder(data.path.startsWith(cwd) ? data.path.replace(/[\\/][^\\/]*$/, '') : undefined));
+  if (data.image) {
+    const img = el('img');
+    img.src = data.image; img.alt = baseName(file);
+    viewer.append(img);
+  } else if (/\.md$/i.test(file)) viewer.append(markdown(el('div', 'text'), data.text));
+  else viewer.append(el('pre', '', data.text));
+  pane.append(bar, viewer);
+  if (/\.html?$/i.test(file)) {
+    // Sandboxed: the page can run but can't reach this app.
+    bar.append(iconButton('play', 'Show as a page', '', () => {
+      const frame = el('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.srcdoc = data.text; frame.title = baseName(file);
+      viewer.replaceWith(frame);
+    }));
+  }
+  showTab('files');
+}
+
+/* Projects and Library pages */
+function showView(name) {
+  $('view').hidden = !name;
+  document.querySelector('main').hidden = document.querySelector('footer').hidden = Boolean(name);
+  for (const page of ['projects', 'library']) $('nav-' + page).classList.toggle('on', page === name);
+  $('view').textContent = '';
+}
+function bigCard(mark, title, note, onclick) {
+  const card = button('', 'big', onclick);
+  card.title = title;
+  card.append(mark, el('strong', '', title), el('small', 'muted', note));
+  return card;
+}
+function showProjects() {
+  showView('projects');
+  const grid = el('div', 'grid'), folders = new Map();
+  for (const s of sessions) if (s.cwd) folders.set(s.cwd, (folders.get(s.cwd) || 0) + 1);
+  for (const [folder, n] of folders) {
+    const card = bigCard(badge('folder', tone(folder)), baseName(folder), `${n} session${n > 1 ? 's' : ''}`, () => post('/new', { folder }));
+    card.title = 'Start a session in ' + folder;
+    grid.append(card);
+  }
+  $('view').append(el('h2', '', 'Projects'), grid);
+}
+async function showLibrary() {
+  showView('library');
+  const note = el('p', 'muted', 'Looking through your recent sessions…');
+  $('view').append(el('h2', '', 'Library'), note);
+  const list = await post('/library');
+  if (!list || !note.isConnected) return;
+  note.textContent = list.length ? 'Files Claude made or edited in your 20 most recent sessions.' : 'No files yet.';
+  const grid = el('div', 'grid');
+  for (const { path, from } of list) {
+    const card = bigCard(badge(fileIcon(path), tone(path.split('.').pop())), baseName(path), from, () => openFile(path));
+    card.title = path;
+    grid.append(card);
+  }
+  $('view').append(grid);
+}
+
+function showAsk(e) {
+  const card = el('div', 'card ask');
+  const questions = e.toolName === 'AskUserQuestion' ? e.input.questions : null;
+  const row = el('div', 'row');
+  const no = button(questions ? 'Skip' : 'Reject', '', () => post('/answer', { id: e.id, allow: false }));
+  const yes = button(questions ? 'Send answers' : 'Approve', 'primary');
+
+  if (questions) {
+    questions.forEach((q, i) => {
+      const set = el('fieldset');
+      set.append(el('legend', '', q.question));
+      q.options.forEach((option) => {
+        const label = el('label');
+        const input = el('input');
+        input.type = q.multiSelect ? 'checkbox' : 'radio';
+        input.name = e.id + i;
+        input.value = option.label;
+        label.append(input, ' ' + option.label + ' ', el('small', 'muted', option.description || ''));
+        set.append(label);
+      });
+      card.append(set);
+    });
+    yes.onclick = () => {
+      const answers = {};
+      for (const [i, q] of questions.entries()) {
+        const picked = [...card.querySelectorAll(`input[name="${e.id + i}"]:checked`)].map((x) => x.value);
+        if (!picked.length) return add(el('div', 'error', 'Pick an answer for each question.'));
+        answers[q.question] = picked.join(', ');
+      }
+      post('/answer', { id: e.id, allow: true, answers });
+    };
+  } else {
+    card.append(el('strong', '', 'Allow ' + e.toolName + '?'), detail(e.toolName, e.input));
+    yes.onclick = () => post('/answer', { id: e.id, allow: true });
+  }
+  row.append(no, yes);
+  card.append(row);
+  asks.set(e.id, card);
+  add(card);
+  toEnd();
+}
+
+/* Sidebar */
+function showSessions() {
+  const query = $('search').value.toLowerCase();
+  const nav = $('sessions');
+  nav.textContent = '';
+  const groups = new Map();
+  for (const s of sessions) {
+    const name = s.customTitle || s.summary || s.firstPrompt || 'Untitled';
+    if (query && !(name + ' ' + s.cwd).toLowerCase().includes(query)) continue;
+    const folder = s.cwd || '';
+    if (!groups.has(folder)) groups.set(folder, []);
+    groups.get(folder).push({ ...s, name });
+  }
+  for (const [folder, list] of groups) {
+    const heading = el('h4', '', folder ? baseName(folder) : 'Other');
+    heading.title = folder;
+    nav.append(heading);
+    for (const s of list.slice(0, query ? 50 : 8)) {
+      const where = { id: s.sessionId, folder: s.cwd };
+      const row = el('div', 'session' + (s.sessionId === current ? ' current' : ''));
+      const open = button(s.name, 'name', () => post('/open', { ...where, title: s.name }));
+      open.title = s.name + '\n' + new Date(s.lastModified).toLocaleString();
+      const rename = iconButton('edit', 'Rename', 'tool-button', async () => {
+        const title = prompt('New name', s.name);
+        if (title?.trim() && (await post('/rename', { ...where, title }))) loadSessions();
+      });
+      const remove = iconButton('trash', 'Delete', 'tool-button', async () => {
+        if (!confirm(`Permanently delete "${s.name}"? This cannot be undone.`)) return;
+        if (await post('/remove', where)) loadSessions();
+      });
+      row.append(icon('chat'), open, rename, remove);
+      nav.append(row);
+    }
+  }
+  if (!groups.size) nav.append(el('h4', '', query ? 'No matches' : 'No saved sessions yet'));
+}
+async function loadSessions() {
+  const data = await post('/sessions');
+  if (!data) return;
+  sessions = data.list;
+  current = data.current;
+  showSessions();
+}
+
+/* Models, account, connectors, context */
+function fillEffort(chosen) {
+  const value = $('model').value;
+  const info = models.find((m) => m.value === value) || models[0];
+  const levels = info?.supportsEffort === false ? [] : info?.supportedEffortLevels || ['low', 'medium', 'high'];
+  $('effort').textContent = '';
+  $('effort').append(new Option('Default effort', ''));
+  levels.forEach((level) => $('effort').append(new Option(level[0].toUpperCase() + level.slice(1) + ' effort', level)));
+  $('effort').value = levels.includes(chosen) ? chosen : '';
+}
+async function loadInfo() {
+  const info = await post('/info');
+  if (!info) return;
+  models = info.models;
+  $('line').placeholder = info.shell + ' command';
+  commands = info.commands;
+  $('model').textContent = '';
+  if (!models.some((m) => m.value === 'default')) $('model').append(new Option('Default model', ''));
+  for (const m of models) {
+    const option = new Option(m.displayName, m.value);
+    option.title = m.description;
+    $('model').append(option);
+  }
+  $('model').value = info.model || $('model').options[0].value;
+  fillEffort(info.effort);
+
+  const a = info.account || {};
+  const usesKey = a.apiKeySource && !['none', 'oauth'].includes(a.apiKeySource);
+  const plan = usesKey ? 'API key: billed per use' : a.subscriptionType || 'Signed in';
+  const who = a.email || a.organization || 'Claude';
+  const text = el('div');
+  text.append(el('strong', '', who.split('@')[0]), el('div', 'muted', plan));
+  $('account').textContent = '';
+  $('account').append(el('span', 'avatar', who[0].toUpperCase()), text);
+
+  const list = $('connectors');
+  list.textContent = info.connectors.length ? '' : 'None';
+  for (const c of info.connectors) {
+    const tile = el('div', 'tile');
+    tile.title = c.status;
+    const name = c.name.replace(/^claude\.ai /, '');
+    tile.append(avatar(c.name), el('span', '', name), el('small', 'muted', c.status === 'connected' ? '' : c.status));
+    tile.append(el('span', 'dot' + (c.status === 'connected' ? ' ok' : '')));
+    list.append(tile);
+  }
+  const [session, week] = info.limits;
+  $('rings').textContent = '';
+  $('rings').append(
+    ring('Context', info.context?.percentage, info.context && `of ${Math.round(info.context.max / 1000)}k`),
+    ring('5-hour limit', session?.utilization, resets(session)),
+    ring('Weekly limit', week?.utilization, resets(week)),
+  );
+}
+function resets(limit) {
+  if (!limit?.resets_at) return '';
+  const when = new Date(limit.resets_at);
+  const soon = when - Date.now() < 86400000;
+  return 'resets ' + when.toLocaleString([], soon ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric' });
+}
+function ring(name, value, note) {
+  const known = typeof value === 'number';
+  const card = el('div', 'ring-card'), circle = el('div', 'ring', known ? Math.round(value) + '%' : '–');
+  circle.style.setProperty('--v', known ? value : 0);
+  circle.style.setProperty('--tone', value >= 90 ? 'var(--red)' : value >= 70 ? '#b8862f' : 'var(--green)');
+  card.append(circle, el('div', '', name), el('small', 'muted', note || (known ? '' : 'not available')));
+  return card;
+}
+
+const handlers = {
+  reset(e) {
+    log.textContent = ''; live = null; group = null; cost = 0; tools.clear(); asks.clear(); outputs.clear(); changes.clear();
+    turn = null; showView(null); $('tab-files').textContent = ''; showTab('details');
+    cwd = e.cwd; current = e.sessionId;
+    $('folder').value = e.cwd; $('mode').value = e.mode; $('title').textContent = e.title || 'New session';
+    showOutputs(); status('Ready');
+    loadInfo(); loadSessions();
+  },
+  mode: (e) => ($('mode').value = e.mode),
+  init() {},
+  user(e) {
+    live = null; group = null;
+    turn = { uuid: e.uuid, files: new Set(), plus: 0, minus: 0 };
+    if ($('title').textContent === 'New session') $('title').textContent = (e.text || e.files?.[0] || '').slice(0, 80);
+    const names = e.files?.length ? '📎 ' + e.files.join(', ') + (e.text ? '\n' : '') : '';
+    add(el('div', 'user', names + e.text));
+    toEnd();
+    status('Working…', true);
+  },
+  delta(e) {
+    const follow = atEnd();
+    live ??= add(el('div', 'text live'));
+    live.textContent += e.text;
+    if (follow) toEnd();
+  },
+  text(e) { if (live) markdown(live, e.text); else add(markdown(el('div', 'text'), e.text)); live = null; },
+  tool: showTool,
+  tool_result(e) {
+    const tool = tools.get(e.id);
+    if (!tool) return;
+    tool.card.append(el('pre', e.isError ? 'error' : '', e.text));
+    if (!e.isError && (tool.name === 'Edit' || tool.name === 'Write')) {
+      const { file_path: file, content, old_string: before, new_string: after } = tool.input;
+      outputs.add(file);
+      if (turn) {
+        turn.files.add(file);
+        turn.plus += countLines(content ?? after);
+        turn.minus += countLines(before);
+      }
+      showOutputs();
+    }
+  },
+  ask(e) { showAsk(e); status('Waiting for you', true); },
+  resolved(e) {
+    const card = asks.get(e.id);
+    if (!card) return;
+    card.querySelector('.row').replaceWith(el('em', 'muted', e.behavior === 'allow' ? 'Approved' : 'Rejected'));
+    card.querySelectorAll('input').forEach((x) => (x.disabled = true));
+    card.classList.remove('ask');
+    status('Working…', true);
+  },
+  done(e) {
+    live = null;
+    cost = e.cost || cost;
+    if (e.error) add(el('div', 'error', 'Stopped: ' + e.error));
+    showChanges();
+    turn = null;
+    status('Ready');
+    loadInfo(); loadSessions();
+  },
+  undone(e) {
+    const undo = changes.get(e.uuid);
+    if (undo) undo.replaceWith(el('em', 'muted', 'Undone'));
+  },
+  term(e) {
+    const term = $('term');
+    term.append(e.text);
+    term.scrollTop = term.scrollHeight;
+  },
+  error(e) { add(el('div', 'error', e.text)); status('Error'); },
+  idle() { status('Ready'); toEnd(); },
+};
+
+const source = new EventSource('/events?token=' + TOKEN);
+source.onmessage = (m) => { const e = JSON.parse(m.data); handlers[e.type]?.(e); };
+source.onerror = () => status('Disconnected. Reload the page if the server restarted.');
+
+/* Attachments */
+function showChips() {
+  $('chips').textContent = '';
+  files.forEach((f, i) => {
+    const chip = el('span', 'chip');
+    if (f.type.startsWith('image/')) {
+      const img = el('img');
+      img.src = `data:${f.type};base64,${f.data}`; img.alt = '';
+      chip.append(img);
+    }
+    chip.append(f.name, button('✕', '', () => { files.splice(i, 1); showChips(); }));
+    $('chips').append(chip);
+  });
+}
+function attach(list) {
+  for (const file of list) {
+    if (file.size > 10_000_000) { add(el('div', 'error', `${file.name} is over 10 MB.`)); continue; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      files.push({ name: file.name, type: file.type, data: reader.result.split(',')[1] });
+      showChips();
+    };
+    reader.readAsDataURL(file);
+  }
+}
+$('attach').onclick = () => $('file').click();
+$('file').onchange = () => { attach($('file').files); $('file').value = ''; };
+box.onpaste = (ev) => { if (ev.clipboardData.files.length) { ev.preventDefault(); attach(ev.clipboardData.files); } };
+$('form').ondragover = (ev) => { ev.preventDefault(); $('form').classList.add('drop'); };
+$('form').ondragleave = () => $('form').classList.remove('drop');
+$('form').ondrop = (ev) => { ev.preventDefault(); $('form').classList.remove('drop'); attach(ev.dataTransfer.files); };
+
+/* Slash commands */
+function showMenu() {
+  const typed = box.value.match(/^\/(\S*)$/);
+  menuItems = typed ? commands.filter((c) => c.name.toLowerCase().includes(typed[1].toLowerCase())).slice(0, 30) : [];
+  menuAt = Math.min(menuAt, Math.max(menuItems.length - 1, 0));
+  $('menu').hidden = !menuItems.length;
+  $('menu').textContent = '';
+  menuItems.forEach((c, i) => {
+    const item = button(`/${c.name}  `, i === menuAt ? 'selected' : '', () => pick(c));
+    item.append(el('span', 'muted', c.description || ''));
+    $('menu').append(item);
+    if (i === menuAt) item.scrollIntoView({ block: 'nearest' });
+  });
+}
+function pick(command) { box.value = `/${command.name} `; menuItems = []; $('menu').hidden = true; box.focus(); }
+box.oninput = () => { menuAt = 0; showMenu(); };
+
+$('form').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const text = box.value, sending = files;
+  if (!text.trim() && !sending.length) return;
+  box.value = ''; files = []; showChips(); showMenu();
+  if (!(await post('/message', { text, attachments: sending }))) { box.value = text; files = sending; showChips(); }
+};
+box.onkeydown = (ev) => {
+  if (menuItems.length) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+    if (step) { ev.preventDefault(); menuAt = (menuAt + step + menuItems.length) % menuItems.length; return showMenu(); }
+    if (ev.key === 'Tab' || ev.key === 'Enter') { ev.preventDefault(); return pick(menuItems[menuAt]); }
+    if (ev.key === 'Escape') { menuItems = []; $('menu').hidden = true; return ev.stopPropagation(); }
+  }
+  if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); $('form').requestSubmit(); }
+};
+document.onkeydown = (ev) => { if (ev.key === 'Escape' && !$('stop').hidden) post('/stop'); };
+$('stop').onclick = () => post('/stop');
+$('new').onclick = () => post('/new', { folder: $('folder').value });
+$('folder').onkeydown = (ev) => { if (ev.key === 'Enter') post('/new', { folder: $('folder').value }); };
+$('search').oninput = showSessions;
+$('mode').onchange = () => post('/mode', { value: $('mode').value });
+$('model').onchange = async () => {
+  if (await post('/model', { value: $('model').value })) { fillEffort($('effort').value); post('/effort', { value: $('effort').value }); }
+};
+$('effort').onchange = () => post('/effort', { value: $('effort').value });
+$('toggle').onclick = () => {
+  const panel = $('panel');
+  panel.style.display = getComputedStyle(panel).display === 'none' ? 'flex' : 'none';
+};
+$('nav-projects').onclick = showProjects;
+$('nav-library').onclick = showLibrary;
+for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => showTab(b.dataset.tab);
+$('go').onsubmit = (ev) => {
+  ev.preventDefault();
+  const typed = $('address').value.trim().replace(/^(?!https?:)/, 'http://');
+  let url;
+  try { url = new URL(typed); } catch { url = null; }
+  const local = url && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+  $('preview-note').textContent = local ? url.href : 'Only http://localhost or http://127.0.0.1 addresses can be shown here.';
+  $('frame').hidden = !local;
+  if (local) $('frame').src = url.href;
+};
+$('run').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const line = $('line').value;
+  if (line.trim() && (await post('/run', { line }))) $('line').value = '';
+};
+$('kill').onclick = () => post('/kill');
+
+for (const node of document.querySelectorAll('[data-icon]')) node.prepend(icon(node.dataset.icon), node.textContent ? ' ' : '');
+document.querySelector('.searchbox').prepend(icon('search'));
+[
+  ['search', '#4a7fc1', 'Explore', 'Explain how this project is organized.'],
+  ['bug', '#b8567f', 'Find bugs', 'Look through this project for bugs and list the most serious ones.'],
+  ['code', '#4c9a6a', 'Build', 'Help me build a new feature: '],
+  ['shield', '#8b6cc4', 'Review', 'Review my latest changes.'],
+].forEach(([mark, color, name, text]) =>
+  $('ideas').append(bigCard(badge(mark, color), name, text, () => { box.value = text; box.focus(); })));
+</script>
+</body>
+</html>

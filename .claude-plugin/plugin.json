@@ -1,0 +1,10 @@
+{
+  "name": "visual-chat",
+  "version": "0.2.0",
+  "description": "A visual chat window for Claude Code: sessions, projects, file viewer, live usage, approvals and undo.",
+  "author": {
+    "name": "KarthiKumar-UEdev"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/KarthiKumar-UEdev/visual-chat"
+}
